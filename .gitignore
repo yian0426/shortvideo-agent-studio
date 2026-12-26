@@ -1,0 +1,29 @@
+# deps / build
+node_modules/
+dist/
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# env & secrets
+.env
+.env.local
+.env.*.local
+
+# runtime
+logs/
+*.log
+*.sqlite3
+.DS_Store
+Thumbs.db
+
+# editors
+.idea/
+.vscode/
+*.swp
+
+# exports / uploaded artifacts
+storage/
