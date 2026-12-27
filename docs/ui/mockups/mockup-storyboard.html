@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<title>分镜表与校验回退 · 短视频多智能体创作台</title>
+<style>
+  :root {
+    --bg: #f5f6fa; --surface: #fff; --border: rgba(15,23,42,.08); --text: #0f172a; --muted: #64748b;
+    --primary: #4f46e5; --primary-grad: linear-gradient(135deg, #4f46e5, #2563eb); --primary-soft: #eef2ff;
+    --green-bg: #ecfdf5; --green-text: #047857; --amber-bg: #fffbeb; --amber-text: #b45309; --violet-bg: #f5f3ff; --violet-text: #6d28d9;
+    --shadow: 0 1px 2px rgba(15,23,42,.04), 0 4px 16px rgba(15,23,42,.03);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: "PingFang SC", "Microsoft YaHei", system-ui, sans-serif; background: var(--bg); color: var(--text); font-size: 12.5px; line-height: 1.5; }
+  .app { display: flex; min-height: 100vh; }
+  .sidebar { width: 226px; background: #fff; border-right: 1px solid var(--border); padding: 20px 14px; }
+  .brand { display: flex; align-items: center; gap: 10px; padding: 0 8px 22px; }
+  .brand-logo { width: 32px; height: 32px; border-radius: 9px; background: var(--primary-grad); color: #fff; font-weight: 700; display: flex; align-items: center; justify-content: center; font-size: 16px; }
+  .nav-item { display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; border-radius: 10px; color: #475569; font-weight: 500; margin-bottom: 4px; font-size: 13px; }
+  .nav-item.active { background: var(--primary-soft); color: var(--primary); font-weight: 600; }
+
+  .main { flex: 1; padding: 20px 24px; min-width: 0; }
+  .topbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
+  .crumb { font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+  .title { font-size: 20px; font-weight: 700; }
+  .btn-row { display: flex; gap: 8px; }
+  .btn { height: 34px; padding: 0 12px; border-radius: 9px; font-size: 12px; font-weight: 600; display: inline-flex; align-items: center; gap: 5px; border: 1px solid var(--border); background: #fff; color: #334155; }
+  .btn-primary { background: var(--primary-grad); border: none; color: #fff; }
+  .btn-xs { height: 25px; padding: 0 8px; font-size: 11px; border-radius: 6px; }
+
+  .grid { display: grid; grid-template-columns: 1fr 360px; gap: 16px; align-items: start; }
+  .card { background: #fff; border: 1px solid var(--border); border-radius: 16px; box-shadow: var(--shadow); margin-bottom: 14px; overflow: hidden; }
+  .card-pad { padding: 14px 16px; }
+  .card-head { padding: 13px 16px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; font-weight: 700; font-size: 13.5px; }
+
+  table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  th { background: #f8fafc; color: var(--muted); font-weight: 600; font-size: 11.5px; padding: 10px 8px; text-align: left; border-bottom: 1px solid var(--border); }
+  td { padding: 11px 8px; border-bottom: 1px solid #f1f5f9; vertical-align: top; }
+  tr.warn-row { background: #fffbeb; }
+  tr.warn-row td:first-child { border-left: 3px solid #f59e0b; }
+  .chip { white-space: nowrap; display: inline-block; font-size: 10.5px; background: #f1f5f9; color: #475569; padding: 2px 6px; border-radius: 5px; margin: 1px 2px 1px 0; }
+  .chip-amber { background: var(--amber-bg); color: var(--amber-text); border: 1px solid #fde68a; font-weight: 600; }
+  .chip-violet { background: var(--violet-bg); color: var(--violet-text); }
+
+  .phone { width: 152px; aspect-ratio: 9/16; margin: 4px auto 12px; border-radius: 20px; position: relative; background: linear-gradient(165deg, #fde68a 0%, #f59e0b 30%, #78350f 75%, #3b1d08 100%); box-shadow: 0 0 0 5px #1e293b, 0 10px 24px rgba(15,23,42,.18); color: #fff; overflow: hidden; }
+  .safe-top { position: absolute; top: 11%; left: 8%; right: 8%; font-size: 9px; color: rgba(255,255,255,.85); text-align: center; border-bottom: 1px dashed rgba(255,255,255,.5); padding-bottom: 3px; }
+  .safe-frame { position: absolute; inset: 11% 8% 14% 8%; border: 1px dashed rgba(255,255,255,.7); border-radius: 6px; }
+  .subtitle-ov { position: absolute; bottom: 21%; left: 8%; right: 8%; text-align: center; font-weight: 700; font-size: 11px; text-shadow: 0 1px 4px rgba(0,0,0,.85); }
+
+  .issue { border: 1px solid var(--border); border-radius: 11px; padding: 10px 12px; margin-bottom: 10px; }
+  .issue.amber { border-color: #fcd34d; background: #fffdf5; }
+  .issue.ok { background: #fafefb; }
+  .issue-title { font-weight: 700; font-size: 12px; display: flex; justify-content: space-between; align-items: center; margin-bottom: 5px; }
+  .issue-desc { color: #475569; font-size: 11.5px; line-height: 1.55; }
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar">
+    <div class="brand"><div class="brand-logo">视</div><div style="font-weight:700;font-size:13px;white-space:nowrap">短视频多智能体创作台</div></div>
+    <div class="nav-item">创作工作台 <span>›</span></div>
+    <div class="nav-item active">分镜表与生产方案 <span>8</span></div>
+    <div class="nav-item">内容校验报告 <span class="chip chip-amber">1 项回退</span></div>
+    <div class="nav-item">素材匹配明细 <span>›</span></div>
+    <div class="nav-item">版本对比历史 <span>3</span></div>
+  </aside>
+
+  <main class="main">
+    <div class="topbar">
+      <div>
+        <div class="crumb">创作工作台 / 咖啡豆的旅程：一杯手冲的诞生 / 分镜表</div>
+        <div class="title">分镜表（Storyboard）与内容校验</div>
+      </div>
+      <div class="btn-row">
+        <button class="btn">对比 v2 与 v3</button>
+        <button class="btn">↓ Markdown</button>
+        <button class="btn">↓ JSON 契约</button>
+        <button class="btn">↓ Excel 分镜表</button>
+        <button class="btn btn-primary">确认并锁定分镜</button>
+      </div>
+    </div>
+
+    <div class="grid">
+      <section class="card" style="margin-bottom:0">
+        <div class="card-head">
+          <span>镜头清单 · 8 个镜头 · 预计 44.2s（目标 45s）</span>
+          <span style="font-size:11.5px;font-weight:500;color:var(--muted)">支持逐格编辑 · 改后仅重跑受影响下游节点</span>
+        </div>
+        <table>
+          <thead>
+            <tr>
+              <th style="width:58px">镜号</th>
+              <th style="width:48px">时长</th>
+              <th style="width:95px">景别 / 运镜</th>
+              <th>画面描述（9:16 构图）</th>
+              <th style="width:175px">口播 / 字幕</th>
+              <th style="width:100px">配音提示</th>
+              <th style="width:150px">素材关键词 / 来源</th>
+              <th style="width:65px">操作</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td style="font-family:Consolas;font-weight:700;color:var(--primary)">#01</td>
+              <td>3.0s</td>
+              <td><b>特写</b><br/><span class="chip">缓推</span></td>
+              <td>咖啡豆逆光倾泻入磨豆机，中心构图，底部留字幕安全区</td>
+              <td>为什么你的手冲咖啡总是发酸？可能第一步水温就错了。</td>
+              <td>悬念开场<br/><span class="chip">语速稍快</span></td>
+              <td>coffee beans macro<br/><span class="chip chip-violet">Pexels 候选 12</span></td>
+              <td><button class="btn btn-xs">重跑</button></td>
+            </tr>
+            <tr class="warn-row">
+              <td style="font-family:Consolas;font-weight:700;color:#b45309">#02<br/><span class="chip chip-amber">回退修订</span></td>
+              <td>4.0s</td>
+              <td><b>近景</b><br/><span class="chip">固定</span></td>
+              <td>水温计 88°C 特写，手写提示卡「温度决定萃取率」置于上方安全区</td>
+              <td><del style="color:#94a3b8">酸是因为水温不够高或者豆子太新鲜导致萃取不足……</del><br/><b style="color:#b45309">酸未必是坏事，关键看水温与萃取率。</b></td>
+              <td>耐心讲解<br/><span class="chip">4.2字/s</span></td>
+              <td>kettle thermometer<br/><span class="chip chip-violet">Pexels 候选 8</span></td>
+              <td><button class="btn btn-xs">重跑</button></td>
+            </tr>
+            <tr>
+              <td style="font-family:Consolas;font-weight:700;color:var(--primary)">#03</td>
+              <td>5.5s</td>
+              <td><b>俯拍中景</b><br/><span class="chip">微移</span></td>
+              <td>俯拍细口壶注水画圈，粉层闷蒸膨胀冒泡，暖调胶片质感</td>
+              <td>92 度左右的水温，先少量注水闷蒸 30 秒，让二氧化碳排出来。</td>
+              <td>温和治愈<br/><span class="chip">句尾停顿0.3s</span></td>
+              <td>pour over blooming<br/><span class="chip chip-violet">Pexels 候选 15</span></td>
+              <td><button class="btn btn-xs">重跑</button></td>
+            </tr>
+            <tr>
+              <td style="font-family:Consolas;font-weight:700;color:var(--primary)">#04</td>
+              <td>4.5s</td>
+              <td><b>特写</b><br/><span class="chip">摇镜头</span></td>
+              <td>研磨刻度盘特写，手调整磨豆机旋钮至中细研磨</td>
+              <td>研磨度别太细，中细砂糖颗粒感是最稳妥的起点。</td>
+              <td>清晰解说<br/><span class="chip">4.4字/s</span></td>
+              <td>coffee grinder dial<br/><span class="chip">AI生图备选</span></td>
+              <td><button class="btn btn-xs">重跑</button></td>
+            </tr>
+            <tr>
+              <td style="font-family:Consolas;font-weight:700;color:var(--primary)">#05</td>
+              <td>5.0s</td>
+              <td><b>中近景</b><br/><span class="chip">固定</span></td>
+              <td>人物侧影手持分享壶倒咖啡，窗外虚化绿植背景</td>
+              <td>同样的豆子，水温每高五度，苦味和醇厚度就会往上走一截。</td>
+              <td>轻松亲切<br/><span class="chip">自然语速</span></td>
+              <td>serving coffee cup<br/><span class="chip chip-violet">Pexels 候选 20</span></td>
+              <td><button class="btn btn-xs">重跑</button></td>
+            </tr>
+            <tr>
+              <td style="font-family:Consolas;font-weight:700;color:var(--primary)">#06</td>
+              <td>4.2s</td>
+              <td><b>特写</b><br/><span class="chip">固定</span></td>
+              <td>咖啡液滴入分享壶挂壁油脂，蒸汽缓缓上升</td>
+              <td>观察液面的油脂和香气，比死记参数更重要。</td>
+              <td>轻声点拨<br/><span class="chip">放缓</span></td>
+              <td>coffee steam macro<br/><span class="chip chip-violet">Pexels 候选 9</span></td>
+              <td><button class="btn btn-xs">重跑</button></td>
+            </tr>
+          </tbody>
+        </table>
+        <div style="padding:10px 16px;font-size:11.5px;color:var(--muted);text-align:center">显示前 6 个镜头 · 共 8 个镜头 · 支持行内批量编辑与锁定镜头</div>
+      </section>
+
+      <div>
+        <section class="card card-pad">
+          <div style="font-weight:700;margin-bottom:8px;display:flex;justify-content:space-between">9:16 安全区预演 <span class="chip chip-violet">镜头 #02</span></div>
+          <div class="phone">
+            <div class="safe-top">顶部安全区（避开昵称/状态栏）</div>
+            <div class="safe-frame"></div>
+            <div class="subtitle-ov">酸未必是坏事<br/>关键看水温与萃取率</div>
+          </div>
+          <div style="font-size:11px;color:var(--muted);text-align:center">字幕保持在垂直 65%–78% 区域 · 不被底部文案/按钮遮挡</div>
+        </section>
+
+        <section class="card card-pad">
+          <div style="font-weight:700;margin-bottom:10px;display:flex;justify-content:space-between">内容校验明细 <span style="color:var(--primary)">93 / 100</span></div>
+
+          <div class="issue amber">
+            <div class="issue-title"><span>⚠ 口播时长超限（已闭环）</span><span class="chip chip-amber">第2轮已修复</span></div>
+            <div class="issue-desc">定位：<b>脚本创作 #seg-02</b><br/>原稿 36 字按 4.5字/s 需 8.0s，超出镜头时长 4.0s。已定向回退脚本创作节点重写，选题/分镜缓存保留。</div>
+          </div>
+          <div class="issue ok">
+            <div class="issue-title"><span>✓ 主题与 Brief 锚点一致性</span><span style="color:var(--green-text);font-size:11px">96 分</span></div>
+            <div class="issue-desc">全程围绕「手冲咖啡发酸原理」，未偏离选题主题与新手受众定位。</div>
+          </div>
+          <div class="issue ok">
+            <div class="issue-title"><span>✓ 风格一致性</span><span style="color:var(--green-text);font-size:11px">94 分</span></div>
+            <div class="issue-desc">文案口吻与「温暖治愈」风格匹配，暖调胶片视觉提示贯穿 8 个镜头。</div>
+          </div>
+          <div class="issue ok">
+            <div class="issue-title"><span>✓ 竖屏 9:16 规范</span><span style="color:var(--green-text);font-size:11px">通过</span></div>
+            <div class="issue-desc">无横屏构图指令；字幕安全区均留出 12% 边距；总时长 44.2s 在 ±10% 容差内。</div>
+          </div>
+          <button class="btn btn-primary" style="width:100%;margin-top:4px">重新执行完整校验</button>
+        </section>
+      </div>
+    </div>
+  </main>
+</div>
+</body>
+</html>
